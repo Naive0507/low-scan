@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Low Scan · 近地面跌倒检测实验</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="model.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap brand">
+      <span class="logo" aria-hidden="true">◔</span> Low Scan
+      <span class="divider"></span><span class="subtitle">二维激光雷达实验室</span>
+      <button id="reset">↺　恢复默认</button>
+    </div>
+  </header>
+  <main class="wrap">
+    <h1>近地面跌倒检测</h1>
+    <p class="intro">把躺姿从 0° 旋到 90°，观察可见跨度的变化，再打开侧面雷达 B 做对照。</p>
+    <div class="columns">
+      <section class="plot">
+        <div class="plot-head"><h2>扫描俯视图</h2><span id="mode"></span></div>
+        <div class="readout">可见跨度 <strong id="span"></strong><span id="comparison"></span></div>
+        <canvas width="1600" height="1120" aria-label="雷达以射线扫描近地面的人体截面。彩色点为可见的回波。"></canvas>
+        <div class="legend">
+          <span><i></i>雷达 A 回波</span><span id="second"><i></i>雷达 B 回波</span>
+          <span><i></i>模拟截面</span><span class="scale">每格 25 cm</span>
+        </div>
+      </section>
+      <section class="panel controls">
+        <h2>实验设置</h2>
+        <div class="poses" id="poses" role="group" aria-label="选择场景"></div>
+        <label for="angle">目标朝向 <output id="angleVal"></output></label>
+        <input type="range" min="0" max="180" step="1" value="0" id="angle">
+        <div class="quick">
+          <button data-angle="0">横向 0°</button>
+          <button data-angle="45">斜向 45°</button>
+          <button data-angle="90">朝向 A 90°</button>
+        </div>
+        <label for="height">扫描高度 <output id="heightVal"></output></label>
+        <input type="range" min="3" max="25" value="12" id="height">
+        <label for="threshold">跨度阈值 <output id="thresholdVal"></output></label>
+        <input type="range" min="20" max="180" step="5" value="110" id="threshold">
+        <label class="toggle">启用侧面雷达 B <input type="checkbox" id="dual" role="switch"></label>
+      </section>
+    </div>
+    <section class="panel timing">
+      <div class="summary">
+        <div><strong>报警模拟</strong><span id="breakdown"></span></div>
+        <div class="message"><strong id="state" role="status"></strong><span id="reason"></span></div>
+        <button class="primary" id="play">开始模拟</button>
+        <button id="cancel" disabled>我没事</button>
+      </div>
+      <div class="transport">
+        <button id="speed" title="切换播放速度">1×</button>
+        <input type="range" id="time" min="0" max="70" step="0.1" value="0" aria-label="模拟时间（秒）">
+        <output id="timeVal"></output>
+        <button id="jump">跳至 60 秒</button>
+      </div>
+    </section>
+    <section class="panel results">
+      <h2>同一组参数下的场景对比</h2>
+      <p>点选场景可回看扫描。假设姿态保持 60 秒，只有躺地被标为应预警。</p>
+      <div id="rows"></div>
+    </section>
+    <footer>教学仿真 · 使用合成数据，仅在页面内模拟报警。调整设置会重置计时。</footer>
+  </main>
+</body>
+</html>
