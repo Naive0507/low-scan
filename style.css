@@ -128,6 +128,17 @@ strong { display: block; font-size: 18px; }
 .track b { position: absolute; height: 17px; top: -4px; border-left: 2px solid #43567a; }
 .row span:nth-child(n+3) { text-align: right; }
 footer { color: var(--muted); text-align: center; font-size: 13px; padding: 20px 0 30px; }
+details { margin-top: 16px; }
+summary { cursor: pointer; color: var(--accent); }
+#map { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+#map button { border-radius: 5px; font-size: 16px; }
+#map .detected { background: #def5ed; color: #205849; }
+#map .recovered { background: #dce5ff; color: #24459e; }
+#map .missed { background: #ffddd6; color: #973626; }
+#map .outside { background: #edf0f4; }
+#map [aria-current=true] { outline: 2px solid var(--ink); outline-offset: -3px; }
+.key { margin: 10px 0 4px; font-size: 13px; }
+#mapStats { font-size: 15px; }
 @media(max-width: 920px) {
   .columns { grid-template-columns: 1.4fr 1fr; gap: 12px; }
   .panel, .plot { padding: 16px; }

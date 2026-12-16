@@ -28,7 +28,7 @@ function dot(x, y, radius, color) {
   ctx.fill();
 }
 
-function draw({ views, shapes, radians }) {
+function draw({ views, shapes, radians, x, y }) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.translate(800, 560);
@@ -40,6 +40,7 @@ function draw({ views, shapes, radians }) {
   ctx.strokeRect(-200, -145, 400, 290);
 
   ctx.save();
+  ctx.translate(x, y);
   ctx.rotate(radians);
   ctx.fillStyle = '#657d9a';
   for (const part of shapes) {
@@ -65,7 +66,8 @@ function draw({ views, shapes, radians }) {
 function options() {
   return {
     scene, angle: Number(get('angle').value), height: Number(get('height').value),
-    threshold: Number(get('threshold').value), dual: get('dual').checked
+    threshold: Number(get('threshold').value), dual: get('dual').checked,
+    x: Number(get('x').value), y: Number(get('y').value), bodyScale: Number(get('size').value) / 100
   };
 }
 
@@ -76,16 +78,22 @@ function compare(config) {
     ['lying', 0], ['lying', 45], ['lying', 90]
   ];
   for (const [pose, angle] of cases) {
-    const { span } = LowScan.measure({ ...config, scene: pose, angle });
-    const positive = span >= config.threshold;
-    const expected = pose === 'lying';
     const row = document.createElement('button');
     row.className = 'row';
     const label = LowScan.scenes[pose] + ' · ' + angle + '°';
+    if (!LowScan.inside(LowScan.positionLimits(pose, angle, config.bodyScale), config.x, config.y)) {
+      row.disabled = true;
+      row.textContent = label + '　超出放置范围';
+      get('rows').append(row);
+      continue;
+    }
+    const { span } = LowScan.measure({ ...config, scene: pose, angle });
+    const positive = span >= config.threshold;
+    const expected = pose === 'lying';
     const result = positive ? (expected ? '预警' : '误报') : (expected ? '漏报' : '正常');
     const style = positive ? 'issue' : expected ? 'miss' : '';
     row.innerHTML = `<span>${label}</span>
-      <span class="track"><i style="width:${span / 2}%"></i>
+      <span class="track"><i style="width:${Math.min(100, span / 2)}%"></i>
       <b style="left:${config.threshold / 2}%"></b></span>
       <span>${span.toFixed(1)} cm</span><span class="${style}">${result}</span>`;
     row.onclick = () => {
@@ -102,10 +110,56 @@ function choose(pose, angle) {
   refresh();
 }
 
-function refresh() {
+const cellLabels = {
+  detected: ['✓', '单雷达检出'], recovered: ['＋', '侧面雷达补检'],
+  missed: ['×', '双雷达均漏报'], outside: ['—', '超出放置范围']
+};
+let lastMapKey;
+function updateMap(config) {
+  const key = [config.height, config.angle, config.threshold, config.bodyScale].join('/');
+  const grid = get('map');
+  if (key !== lastMapKey) {
+    lastMapKey = key;
+    grid.replaceChildren();
+    const cells = LowScan.roomSweep(config);
+    for (const { x, y, status } of cells) {
+      const button = document.createElement('button');
+      button.dataset.position = [x, y].join(',');
+      button.className = status;
+      button.disabled = status === 'outside';
+      button.textContent = cellLabels[status][0];
+      button.title = '(' + x + ', ' + y + ') cm · ' + cellLabels[status][1];
+      button.setAttribute('aria-label', button.title);
+      button.onclick = () => {
+        scene = 'lying';
+        refresh(x, y);
+        canvas.scrollIntoView({ block: 'center' });
+      };
+      grid.append(button);
+    }
+    const valid = cells.filter(c => c.status !== 'outside').length;
+    const missed = cells.filter(c => c.status === 'missed').length;
+    const recovered = cells.filter(c => c.status === 'recovered').length;
+    get('mapStats').textContent = valid + ' 个有效位置 · A 漏报 ' + (missed + recovered) + ' 个 · A+B 漏报 ' + missed + ' 个';
+  }
+  for (const button of grid.children) {
+    const selected = scene === 'lying' && button.dataset.position === [config.x, config.y].join(',');
+    button.setAttribute('aria-current', String(selected));
+  }
+}
+
+function refresh(x = Number(get('x').value), y = Number(get('y').value)) {
   running = false;
   seconds = 0;
   cancelled = false;
+  const limits = LowScan.positionLimits(scene, Number(get('angle').value), Number(get('size').value) / 100);
+  for (const [id, value, min, max] of [['x', x, limits.minX, limits.maxX], ['y', y, limits.minY, limits.maxY]]) {
+    get(id).min = min;
+    get(id).max = max;
+    get(id).value = Math.max(min, Math.min(max, value));
+    get(id + 'Val').value = get(id).value + ' cm';
+  }
+  get('sizeVal').value = get('size').value + '%';
   const config = options();
   measurement = LowScan.measure(config);
   for (const button of get('poses').children) {
@@ -122,6 +176,7 @@ function refresh() {
     (i ? 'B ' : 'A ') + v.span.toFixed(1) + ' cm').join('  /  ');
   draw(measurement);
   compare(config);
+  updateMap(config);
   showTime();
 }
 
@@ -183,7 +238,7 @@ get('speed').onclick = () => {
   get('speed').textContent = speed + '×';
 };
 get('reset').onclick = () => {
-  for (const id of ['angle', 'height', 'threshold']) get(id).value = get(id).defaultValue;
+  for (const id of ['angle', 'height', 'threshold', 'size', 'x', 'y']) get(id).value = get(id).defaultValue;
   get('dual').checked = false;
   speed = 1;
   get('speed').textContent = '1×';
@@ -199,5 +254,5 @@ for (const [key, name] of Object.entries(LowScan.scenes)) {
 for (const button of document.querySelectorAll('[data-angle]')) {
   button.onclick = () => choose(scene, button.dataset.angle);
 }
-for (const id of ['angle', 'height', 'threshold', 'dual']) get(id).oninput = refresh;
+for (const id of ['angle', 'height', 'threshold', 'dual', 'x', 'y', 'size']) get(id).oninput = () => refresh();
 refresh();

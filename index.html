@@ -37,13 +37,21 @@
         <div class="quick">
           <button data-angle="0">横向 0°</button>
           <button data-angle="45">斜向 45°</button>
-          <button data-angle="90">朝向 A 90°</button>
+          <button data-angle="90">纵向 90°</button>
         </div>
         <label for="height">扫描高度 <output id="heightVal"></output></label>
         <input type="range" min="3" max="25" value="12" id="height">
         <label for="threshold">跨度阈值 <output id="thresholdVal"></output></label>
         <input type="range" min="20" max="180" step="5" value="110" id="threshold">
         <label class="toggle">启用侧面雷达 B <input type="checkbox" id="dual" role="switch"></label>
+        <details><summary>位置与模型尺寸</summary>
+          <label for="x">左右位置 <output id="xVal"></output></label>
+          <input id="x" type="range" min="-188" max="188" value="0">
+          <label for="y">前后位置（向下为正） <output id="yVal"></output></label>
+          <input id="y" type="range" min="-133" max="133" value="0">
+          <label for="size">模型等比缩放 <output id="sizeVal"></output></label>
+          <input id="size" type="range" min="80" max="120" value="100">
+        </details>
       </section>
     </div>
     <section class="panel timing">
@@ -59,6 +67,13 @@
         <output id="timeVal"></output>
         <button id="jump">跳至 60 秒</button>
       </div>
+    </section>
+    <section class="panel results">
+      <h2>躺地漏报分布</h2>
+      <p>固定当前朝向、高度、模型比例和阈值，每隔 50 cm 比较两种布置。点选格子回看该位置的扫描。</p>
+      <div id="map" aria-label="躺地位置对照图"></div>
+      <p class="key">✓ 单雷达检出　＋ 侧面雷达补检　× 双雷达均漏报　— 超出放置范围</p>
+      <strong id="mapStats"></strong>
     </section>
     <section class="panel results">
       <h2>同一组参数下的场景对比</h2>

@@ -1,8 +1,31 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { measure, phase, diameter } = require('./model');
+const { measure, phase, diameter, roomSweep, positionLimits, inside } = require('./model');
 
 const defaults = { scene: 'lying', height: 12, angle: 0, dual: false };
+
+test('uniform scaling changes the height slice as well as the footprint', () => {
+  const original = measure(defaults);
+  const scaled = measure({ ...defaults, height: 14.4, bodyScale: 1.2 });
+  assert.equal(original.shapes.length, scaled.shapes.length);
+  for (const [i, shape] of scaled.shapes.entries()) {
+    assert.ok(Math.abs(shape.rx - original.shapes[i].rx * 1.2) < 1e-8);
+  }
+  assert.ok(positionLimits('lying', 0, 1.2).maxX < positionLimits('lying', 0).maxX);
+});
+
+test('45-degree room sweep reproduces two different off-centre outcomes', () => {
+  const cells = roomSweep({ height: 12, angle: 45, threshold: 110 });
+  const at = (x, y) => cells.find(c => c.x === x && c.y === y);
+  assert.equal(cells.length, 35);
+  assert.equal(cells.filter(c => c.status !== 'outside').length, 15);
+  assert.equal(at(-100, 50).status, 'missed');
+  assert.equal(at(-50, 50).status, 'recovered');
+  const limits = positionLimits('lying', 45);
+  for (const { x, y, status } of cells) {
+    assert.equal(inside(limits, x, y), status !== 'outside');
+  }
+});
 
 test('span measures the farthest visible pair in centimetres', () => {
   assert.equal(diameter([{x: 0, y: 0}, {x: 3, y: 4}, {x: 2, y: 2}]), 5);

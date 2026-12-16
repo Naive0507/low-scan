@@ -39,24 +39,43 @@ const LowScan = (() => {
     empty: []
   };
 
-  function section(scene, height) {
+  // Keep the full body inside the room with 12 cm clearance for the wall sensors.
+  function positionLimits(scene, angle, bodyScale = 1) {
+    const radians = angle * Math.PI / 180;
+    const cos = Math.cos(radians);
+    const sin = Math.sin(radians);
+    let minX = -188, maxX = 188, minY = -133, maxY = 133;
+    for (const [x, y, , rx, ry] of bodies[scene]) {
+      const cx = (x * cos - y * sin) * bodyScale;
+      const cy = (x * sin + y * cos) * bodyScale;
+      const ex = Math.hypot(rx * cos, ry * sin) * bodyScale;
+      const ey = Math.hypot(rx * sin, ry * cos) * bodyScale;
+      minX = Math.max(minX, Math.ceil(-188 - cx + ex));
+      maxX = Math.min(maxX, Math.floor(188 - cx - ex));
+      minY = Math.max(minY, Math.ceil(-133 - cy + ey));
+      maxY = Math.min(maxY, Math.floor(133 - cy - ey));
+    }
+    return { minX, maxX, minY, maxY };
+  }
+
+  function section(scene, height, bodyScale) {
     const ellipses = [];
     for (const [x, y, z, rx, ry, rz] of bodies[scene]) {
-      const scaleSquared = 1 - ((height - z) / rz) ** 2;
+      const scaleSquared = 1 - ((height / bodyScale - z) / rz) ** 2;
       if (scaleSquared <= 0) continue;
-      const scale = Math.sqrt(scaleSquared);
-      ellipses.push({ x, y, rx: rx * scale, ry: ry * scale });
+      const scale = Math.sqrt(scaleSquared) * bodyScale;
+      ellipses.push({ x: x * bodyScale, y: y * bodyScale, rx: rx * scale, ry: ry * scale });
     }
     return ellipses;
   }
 
   // Transform rays into the body's local coordinate frame. Intersections
   // behind the closest surface are occluded, just as in a single-return scan.
-  function scan(sensor, shapes, angle) {
+  function scan(sensor, shapes, angle, x, y) {
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
-    const ox = sensor.x * cos + sensor.y * sin;
-    const oy = sensor.y * cos - sensor.x * sin;
+    const ox = (sensor.x - x) * cos + (sensor.y - y) * sin;
+    const oy = (sensor.y - y) * cos - (sensor.x - x) * sin;
     const points = [];
     for (let i = 0; i < 720; i++) {
       const bearing = i * Math.PI / 360;
@@ -98,15 +117,37 @@ const LowScan = (() => {
     return Math.sqrt(squared);
   }
 
-  function measure({ scene, height, angle, dual }) {
-    const shapes = section(scene, height);
+  function measure({ scene, height, angle, dual, x = 0, y = 0, bodyScale = 1 }) {
+    const shapes = section(scene, height, bodyScale);
     const radians = angle * Math.PI / 180;
     const views = sensors.slice(0, dual ? 2 : 1).map(sensor => {
-      const points = scan(sensor, shapes, radians);
+      const points = scan(sensor, shapes, radians, x, y);
       return { sensor, points, span: diameter(points) };
     });
     const span = Math.max(...views.map(view => view.span));
-    return { views, shapes, radians, span };
+    return { views, shapes, radians, span, x, y };
+  }
+
+  function inside(limits, x, y) {
+    return x >= limits.minX && x <= limits.maxX && y >= limits.minY && y <= limits.maxY;
+  }
+
+  function roomSweep({ height, angle, threshold, bodyScale = 1 }) {
+    const limits = positionLimits('lying', angle, bodyScale);
+    const cells = [];
+    for (let y = -100; y <= 100; y += 50) {
+      for (let x = -150; x <= 150; x += 50) {
+        let status = 'outside';
+        if (inside(limits, x, y)) {
+          const result = measure({ scene: 'lying', height, angle, dual: true, x, y, bodyScale });
+          if (result.views[0].span >= threshold) status = 'detected';
+          else if (result.span >= threshold) status = 'recovered';
+          else status = 'missed';
+        }
+        cells.push({ x, y, status });
+      }
+    }
+    return cells;
   }
 
   // One trial holds a single pose continuously from t=0.
@@ -117,7 +158,7 @@ const LowScan = (() => {
     if (seconds >= 60) return 'warning';
     return 'watch';
   }
-  return { scenes, measure, phase, diameter };
+  return { scenes, measure, phase, diameter, positionLimits, inside, roomSweep };
 })();
 
 if (typeof module !== 'undefined') module.exports = LowScan;
