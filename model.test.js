@@ -43,14 +43,14 @@ test('changing the height changes the slice', () => {
   assert.ok(measure({ ...defaults, height: 25 }).span < 110);
 });
 
-test('sitting, lying and kneeling can warn after a minute at the demo threshold', () => {
+test('the demo threshold warns for sitting and lying after a minute', () => {
   for (const scene of ['lying', 'sitting', 'kneeling', 'standing', 'empty']) {
-    const expected = ['lying', 'sitting', 'kneeling'].includes(scene);
-    const { span } = measure({ ...defaults, scene });
+    const expected = ['lying', 'sitting'].includes(scene);
+    const { span } = measure({ ...defaults, scene, dual: true });
     assert.equal(shouldWarn(scene), expected);
-    assert.equal(phase(span, 40, 59.99), expected ? 'watch' : 'clear');
-    assert.equal(phase(span, 40, 60), expected ? 'warning' : 'clear');
-    assert.equal(phase(span, 40, 70), expected ? 'alert' : 'clear');
+    assert.equal(phase(span, 65, 59.99), expected ? 'watch' : 'clear');
+    assert.equal(phase(span, 65, 60), expected ? 'warning' : 'clear');
+    assert.equal(phase(span, 65, 70), expected ? 'alert' : 'clear');
   }
 });
 

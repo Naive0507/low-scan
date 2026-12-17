@@ -8,8 +8,7 @@ const LowScan = (() => {
     lying: '躺地',
     empty: '空房间'
   };
-  const lowPoses = ['lying', 'sitting', 'kneeling'];
-  const shouldWarn = scene => lowPoses.includes(scene);
+  const shouldWarn = scene => scene === 'lying' || scene === 'sitting';
   const mirror = (part) => [part, part.map((n, i) => i === 1 ? -n : n)];
   const bodies = {
     standing: [

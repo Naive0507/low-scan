@@ -276,7 +276,7 @@ get('replayTrial').onclick = () => {
 };
 get('reset').onclick = () => {
   for (const id of ['angle', 'height', 'threshold', 'size', 'x', 'y']) get(id).value = get(id).defaultValue;
-  get('dual').checked = false;
+  get('dual').checked = get('dual').defaultChecked;
   speed = 1;
   replaySample = null;
   get('trialSettings').textContent = '';
