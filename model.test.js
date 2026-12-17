@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { shouldWarn, widthThreshold, measure, phase, diameter, roomSweep, positionLimits, inside, runTrials } = require('./model');
+const { shouldWarn, widthThreshold, measure, standingReference, phase, diameter, roomSweep, positionLimits, inside, runTrials } = require('./model');
 
 const defaults = { scene: 'lying', height: 12, angle: 0, dual: false };
 
@@ -95,6 +95,17 @@ test('selectable width ratios set the strict threshold for the warning timer', (
   assert.equal(phase(15.01, threshold, 69.99), 'warning');
   assert.equal(phase(15.01, threshold, 70), 'alert');
   assert.equal(phase(15.01, threshold, 70, true), 'cancelled');
+});
+
+test('10 cm scan uses the sum of matching standing widths as the reference', () => {
+  const reference = standingReference(10);
+  assert.ok(Math.abs(reference.dual - 16.84664513143651) < 1e-8);
+  const threshold = widthThreshold(reference.dual, 1.3);
+  assert.equal(threshold, 21.9);
+  assert.equal(widthThreshold(reference.single, 1.3), 11.04);
+  assert.equal(phase(reference.dual, threshold, 70), 'clear');
+  const kneeling = measure({ ...defaults, scene: 'kneeling', height: 10, dual: true });
+  assert.equal(phase(kneeling.widthSum, threshold, 60), 'warning');
 });
 
 test('reproduce the angle sweep at the centre of the room', () => {

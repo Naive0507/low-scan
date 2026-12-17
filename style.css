@@ -144,6 +144,7 @@ summary { cursor: pointer; color: var(--accent); }
 #map button { border-radius: 5px; font-size: 16px; }
 #map .detected { background: #def5ed; color: #205849; }
 #map .recovered { background: #dce5ff; color: #24459e; }
+#map .singleOnly { background: #fff0d7; color: #744400; }
 #map .missed { background: #ffddd6; color: #973626; }
 #map .outside { background: #edf0f4; }
 #map [aria-current=true] { outline: 2px solid var(--ink); outline-offset: -3px; }
