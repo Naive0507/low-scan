@@ -89,7 +89,7 @@ function compare(config) {
     }
     const { span } = LowScan.measure({ ...config, scene: pose, angle });
     const positive = span >= config.threshold;
-    const expected = pose === 'lying';
+    const expected = LowScan.shouldWarn(pose);
     const result = positive ? (expected ? '预警' : '误报') : (expected ? '漏报' : '正常');
     const style = positive ? 'issue' : expected ? 'miss' : '';
     row.innerHTML = `<span>${label}</span>
@@ -185,7 +185,7 @@ function showTime() {
   const messages = {
     clear: ['未达阈值', '当前轮廓不会触发预警。'],
     watch: ['观察中', '保持当前姿态，距预警还有 ' + Math.ceil(60 - seconds) + ' 秒。'],
-    warning: ['疑似倒地', '请确认安全，' + Math.ceil(70 - seconds) + ' 秒后模拟报警。'],
+    warning: ['请确认安全', '低位轮廓已持续 60 秒，' + Math.ceil(70 - seconds) + ' 秒后模拟报警。'],
     alert: ['已模拟报警', '观察 60 秒，预警 10 秒，期间无人取消。'],
     cancelled: ['已取消预警', '本轮已结束，可以重新模拟。']
   };
@@ -249,7 +249,7 @@ get('runTrials').onclick = () => {
     name.scope = 'row';
     name.textContent = LowScan.scenes[scene];
     row.append(name);
-    row.insertCell().textContent = scene === 'lying' ? '漏报' : '误报';
+    row.insertCell().textContent = LowScan.shouldWarn(scene) ? '漏报' : '误报';
     row.insertCell().textContent = format(singleErrors, count);
     row.insertCell().textContent = format(dualErrors, count);
   }
@@ -257,7 +257,10 @@ get('runTrials').onclick = () => {
   get('trialTable').hidden = false;
   replaySample = example;
   get('replayTrial').hidden = !example;
-  if (example) get('replayTrial').textContent = example.dual ? '回放双雷达漏报' : '回放单雷达漏报';
+  if (example) {
+    const setup = example.dual ? '双雷达' : '单雷达';
+    get('replayTrial').textContent = '回放' + setup + '漏报 · ' + LowScan.scenes[example.scene];
+  }
 };
 get('replayTrial').onclick = () => {
   if (!replaySample) return;

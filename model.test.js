@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { measure, phase, diameter, roomSweep, positionLimits, inside, runTrials } = require('./model');
+const { shouldWarn, measure, phase, diameter, roomSweep, positionLimits, inside, runTrials } = require('./model');
 
 const defaults = { scene: 'lying', height: 12, angle: 0, dual: false };
 
@@ -43,10 +43,15 @@ test('changing the height changes the slice', () => {
   assert.ok(measure({ ...defaults, height: 25 }).span < 110);
 });
 
-test('sitting spans can trigger a false alarm at a lower threshold', () => {
-  const sitting = measure({ ...defaults, scene: 'sitting' });
-  assert.equal(phase(sitting.span, 110, 70), 'clear');
-  assert.equal(phase(sitting.span, 90, 70), 'alert');
+test('sitting, lying and kneeling can warn after a minute at the demo threshold', () => {
+  for (const scene of ['lying', 'sitting', 'kneeling', 'standing', 'empty']) {
+    const expected = ['lying', 'sitting', 'kneeling'].includes(scene);
+    const { span } = measure({ ...defaults, scene });
+    assert.equal(shouldWarn(scene), expected);
+    assert.equal(phase(span, 40, 59.99), expected ? 'watch' : 'clear');
+    assert.equal(phase(span, 40, 60), expected ? 'warning' : 'clear');
+    assert.equal(phase(span, 40, 70), expected ? 'alert' : 'clear');
+  }
 });
 
 test('paired trials are reproducible and replay a valid missed pose', () => {
@@ -56,7 +61,11 @@ test('paired trials are reproducible and replay a valid missed pose', () => {
   const [lying, ...otherPoses] = result.rows;
   assert.equal(lying.scene, 'lying');
   assert.ok(lying.singleErrors > lying.dualErrors);
-  assert.ok(otherPoses.every(row => row.count === config.count && row.dualErrors >= row.singleErrors));
+  for (const row of otherPoses) {
+    assert.equal(row.count, config.count);
+    if (shouldWarn(row.scene)) assert.ok(row.dualErrors <= row.singleErrors);
+    else assert.ok(row.dualErrors >= row.singleErrors);
+  }
   const { scene, angle, bodyScale, x, y } = result.example;
   assert.ok(inside(positionLimits(scene, angle, bodyScale), x, y));
   assert.ok(measure(result.example).span < config.threshold);

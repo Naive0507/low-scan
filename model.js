@@ -8,6 +8,8 @@ const LowScan = (() => {
     lying: '躺地',
     empty: '空房间'
   };
+  const lowPoses = ['lying', 'sitting', 'kneeling'];
+  const shouldWarn = scene => lowPoses.includes(scene);
   const mirror = (part) => [part, part.map((n, i) => i === 1 ? -n : n)];
   const bodies = {
     standing: [
@@ -162,7 +164,7 @@ const LowScan = (() => {
     let firstDualMiss = null;
     const rows = [];
     for (const scene of ['lying', 'standing', 'kneeling', 'sitting']) {
-      const shouldWarn = scene === 'lying';
+      const expected = shouldWarn(scene);
       let singleErrors = 0;
       let dualErrors = 0;
       for (let trial = 0; trial < count; trial++) {
@@ -173,13 +175,13 @@ const LowScan = (() => {
         const y = integer(minY, maxY);
         const sample = { scene, angle, bodyScale, x, y, height, threshold };
         const { views, span } = measure({ ...sample, dual: true });
-        if ((views[0].span >= threshold) !== shouldWarn) {
+        if ((views[0].span >= threshold) !== expected) {
           singleErrors++;
-          if (shouldWarn) firstSingleMiss ??= { ...sample, dual: false };
+          if (expected) firstSingleMiss ??= { ...sample, dual: false };
         }
-        if ((span >= threshold) !== shouldWarn) {
+        if ((span >= threshold) !== expected) {
           dualErrors++;
-          if (shouldWarn) firstDualMiss ??= { ...sample, dual: true };
+          if (expected) firstDualMiss ??= { ...sample, dual: true };
         }
       }
       rows.push({ scene, count, singleErrors, dualErrors });
@@ -195,7 +197,7 @@ const LowScan = (() => {
     if (seconds >= 60) return 'warning';
     return 'watch';
   }
-  return { scenes, measure, phase, diameter, positionLimits, inside, roomSweep, runTrials, trialCount };
+  return { scenes, shouldWarn, measure, phase, diameter, positionLimits, inside, roomSweep, runTrials, trialCount };
 })();
 
 if (typeof module !== 'undefined') module.exports = LowScan;
