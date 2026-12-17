@@ -14,13 +14,16 @@ test('uniform scaling changes the height slice as well as the footprint', () => 
   assert.ok(positionLimits('lying', 0, 1.2).maxX < positionLimits('lying', 0).maxX);
 });
 
-test('45-degree room sweep reproduces two different off-centre outcomes', () => {
+test('merging complementary views recovers an off-centre missed pose', () => {
   const cells = roomSweep({ height: 12, angle: 45, threshold: 110 });
   const at = (x, y) => cells.find(c => c.x === x && c.y === y);
   assert.equal(cells.length, 35);
   assert.equal(cells.filter(c => c.status !== 'outside').length, 15);
-  assert.equal(at(-100, 50).status, 'missed');
+  assert.equal(at(-100, 50).status, 'recovered');
   assert.equal(at(-50, 50).status, 'recovered');
+  const result = measure({ ...defaults, angle: 45, dual: true, x: -100, y: 50 });
+  assert.ok(result.separateSpan < 110);
+  assert.ok(result.span > 170);
   const limits = positionLimits('lying', 45);
   for (const { x, y, status } of cells) {
     assert.equal(inside(limits, x, y), status !== 'outside');
@@ -63,8 +66,11 @@ test('paired trials are reproducible and replay a valid missed pose', () => {
   assert.ok(lying.singleErrors > lying.dualErrors);
   for (const row of otherPoses) {
     assert.equal(row.count, config.count);
-    if (shouldWarn(row.scene)) assert.ok(row.dualErrors <= row.singleErrors);
-    else assert.ok(row.dualErrors >= row.singleErrors);
+    if (shouldWarn(row.scene)) {
+      assert.ok(row.dualErrors <= row.separateErrors && row.separateErrors <= row.singleErrors);
+    } else {
+      assert.ok(row.dualErrors >= row.separateErrors && row.separateErrors >= row.singleErrors);
+    }
   }
   const { scene, angle, bodyScale, x, y } = result.example;
   assert.ok(inside(positionLimits(scene, angle, bodyScale), x, y));

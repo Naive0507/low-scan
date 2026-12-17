@@ -22,7 +22,7 @@
     <div class="columns">
       <section class="plot">
         <div class="plot-head"><h2>扫描俯视图</h2><span id="mode"></span></div>
-        <div class="readout">可见跨度 <strong id="span"></strong><span id="comparison"></span></div>
+        <div class="readout"><span id="spanLabel">可见跨度</span> <strong id="span"></strong><span id="comparison"></span></div>
         <canvas width="1600" height="1120" aria-label="雷达以射线扫描近地面的人体截面。彩色点为可见的回波。"></canvas>
         <div class="legend">
           <span><i></i>雷达 A 回波</span><span id="second"><i></i>雷达 B 回波</span>
@@ -72,7 +72,7 @@
       <h2>躺地漏报分布</h2>
       <p>固定当前朝向、高度、模型比例和阈值，每隔 50 cm 比较两种布置。点选格子回看该位置的扫描。</p>
       <div id="map" aria-label="躺地位置对照图"></div>
-      <p class="key">✓ 单雷达检出　＋ 侧面雷达补检　× 双雷达均漏报　— 超出放置范围</p>
+      <p class="key">✓ 单雷达检出　＋ 合并回波后检出　× 合并后仍漏报　— 超出放置范围</p>
       <strong id="mapStats"></strong>
     </section>
     <section class="panel results">
@@ -82,11 +82,11 @@
     </section>
     <section class="panel results" aria-labelledby="trialsHeading">
       <h2 id="trialsHeading">随机姿态实验</h2>
-      <p>在同一个空房间里，每种姿态模拟 400 次，随机改变方向、尺寸和位置。两种雷达布置使用同一批样本。</p>
+      <p>在同一个空房间里，每种姿态模拟 400 次。用同一批样本比较单雷达、分别测量双雷达的跨度，以及合并双雷达回波后的跨度。</p>
       <button id="runTrials">按当前高度和阈值运行</button>
       <p id="trialSettings" role="status"></p>
       <table id="trialTable" hidden>
-        <thead><tr><th scope="col">姿态</th><th scope="col">指标</th><th scope="col">单雷达 A</th><th scope="col">双雷达 A+B</th></tr></thead>
+        <thead><tr><th scope="col">姿态</th><th scope="col">指标</th><th scope="col">单雷达</th><th scope="col">双雷达取较宽</th><th scope="col">双雷达合并</th></tr></thead>
         <tbody id="trialRows"></tbody>
       </table>
       <button id="replayTrial" hidden>回放一次漏报</button>

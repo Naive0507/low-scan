@@ -111,8 +111,8 @@ function choose(pose, angle) {
 }
 
 const cellLabels = {
-  detected: ['✓', '单雷达检出'], recovered: ['＋', '侧面雷达补检'],
-  missed: ['×', '双雷达均漏报'], outside: ['—', '超出放置范围']
+  detected: ['✓', '单雷达检出'], recovered: ['＋', '合并回波后检出'],
+  missed: ['×', '合并后仍漏报'], outside: ['—', '超出放置范围']
 };
 let lastMapKey;
 function updateMap(config) {
@@ -140,7 +140,7 @@ function updateMap(config) {
     const valid = cells.filter(c => c.status !== 'outside').length;
     const missed = cells.filter(c => c.status === 'missed').length;
     const recovered = cells.filter(c => c.status === 'recovered').length;
-    get('mapStats').textContent = valid + ' 个有效位置 · A 漏报 ' + (missed + recovered) + ' 个 · A+B 漏报 ' + missed + ' 个';
+    get('mapStats').textContent = valid + ' 个有效位置 · A 漏报 ' + (missed + recovered) + ' 个 · 合并后漏报 ' + missed + ' 个';
   }
   for (const button of grid.children) {
     const selected = scene === 'lying' && button.dataset.position === [config.x, config.y].join(',');
@@ -170,6 +170,7 @@ function refresh(x = Number(get('x').value), y = Number(get('y').value)) {
   get('thresholdVal').value = config.threshold + ' cm';
   get('mode').textContent = LowScan.scenes[scene] + ' · ' + config.angle + '° · 离地 ' + config.height + ' cm';
   get('second').hidden = !config.dual;
+  get('spanLabel').textContent = config.dual ? '合并跨度' : '可见跨度';
   get('span').textContent = measurement.span.toFixed(1) + ' cm';
   get('comparison').textContent = measurement.span >= config.threshold ? '达到阈值' : '低于阈值';
   get('breakdown').textContent = measurement.views.map((v, i) =>
@@ -240,10 +241,10 @@ get('speed').onclick = () => {
 let replaySample;
 get('runTrials').onclick = () => {
   const { height, threshold } = options();
-  const { rows, example } = LowScan.runTrials({ height, threshold });
+  const { rows, example, recoveredExample } = LowScan.runTrials({ height, threshold });
   const format = (errors, count) => errors + ' / ' + count + ' (' + (100 * errors / count).toFixed(1) + '%)';
   get('trialRows').replaceChildren();
-  for (const { scene, count, singleErrors, dualErrors } of rows) {
+  for (const { scene, count, singleErrors, separateErrors, dualErrors } of rows) {
     const row = get('trialRows').insertRow();
     const name = document.createElement('th');
     name.scope = 'row';
@@ -251,15 +252,16 @@ get('runTrials').onclick = () => {
     row.append(name);
     row.insertCell().textContent = LowScan.shouldWarn(scene) ? '漏报' : '误报';
     row.insertCell().textContent = format(singleErrors, count);
+    row.insertCell().textContent = format(separateErrors, count);
     row.insertCell().textContent = format(dualErrors, count);
   }
   get('trialSettings').textContent = '共 ' + (rows.length * LowScan.trialCount) + ' 次模拟 · 高度 ' + height + ' cm · 阈值 ' + threshold + ' cm';
   get('trialTable').hidden = false;
-  replaySample = example;
-  get('replayTrial').hidden = !example;
-  if (example) {
-    const setup = example.dual ? '双雷达' : '单雷达';
-    get('replayTrial').textContent = '回放' + setup + '漏报 · ' + LowScan.scenes[example.scene];
+  replaySample = example?.dual ? example : recoveredExample ?? example;
+  get('replayTrial').hidden = !replaySample;
+  if (replaySample) {
+    const outcome = replaySample === recoveredExample ? '合并补检' : replaySample.dual ? '双雷达漏报' : '单雷达漏报';
+    get('replayTrial').textContent = '回放' + outcome + ' · ' + LowScan.scenes[replaySample.scene];
   }
 };
 get('replayTrial').onclick = () => {

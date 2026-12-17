@@ -123,8 +123,10 @@ const LowScan = (() => {
       const points = scan(sensor, shapes, radians, x, y);
       return { sensor, points, span: diameter(points) };
     });
-    const span = Math.max(...views.map(view => view.span));
-    return { views, shapes, radians, span, x, y };
+    const separateSpan = Math.max(...views.map(view => view.span));
+    // Both sensors already report points in the same room coordinates.
+    const span = dual ? diameter(views.flatMap(view => view.points)) : separateSpan;
+    return { views, shapes, radians, span, separateSpan, x, y };
   }
 
   function inside(limits, x, y) {
@@ -161,10 +163,12 @@ const LowScan = (() => {
 
     let firstSingleMiss = null;
     let firstDualMiss = null;
+    let recoveredExample = null;
     const rows = [];
     for (const scene of ['lying', 'standing', 'kneeling', 'sitting']) {
       const expected = shouldWarn(scene);
       let singleErrors = 0;
+      let separateErrors = 0;
       let dualErrors = 0;
       for (let trial = 0; trial < count; trial++) {
         const angle = integer(0, 359);
@@ -173,19 +177,23 @@ const LowScan = (() => {
         const x = integer(minX, maxX);
         const y = integer(minY, maxY);
         const sample = { scene, angle, bodyScale, x, y, height, threshold };
-        const { views, span } = measure({ ...sample, dual: true });
+        const { views, span, separateSpan } = measure({ ...sample, dual: true });
         if ((views[0].span >= threshold) !== expected) {
           singleErrors++;
           if (expected) firstSingleMiss ??= { ...sample, dual: false };
+        }
+        if ((separateSpan >= threshold) !== expected) {
+          separateErrors++;
+          if (expected && span >= threshold) recoveredExample ??= { ...sample, dual: true };
         }
         if ((span >= threshold) !== expected) {
           dualErrors++;
           if (expected) firstDualMiss ??= { ...sample, dual: true };
         }
       }
-      rows.push({ scene, count, singleErrors, dualErrors });
+      rows.push({ scene, count, singleErrors, separateErrors, dualErrors });
     }
-    return { rows, example: firstDualMiss ?? firstSingleMiss };
+    return { rows, example: firstDualMiss ?? firstSingleMiss, recoveredExample };
   }
 
   // One trial holds a single pose continuously from t=0.
