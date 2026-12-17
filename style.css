@@ -80,7 +80,7 @@ button.primary:hover:enabled { background: #2949bc; color: white; }
 }
 .plot-head span, .legend { color: #bacbdd; font-size: 13px; }
 canvas { width: 100%; max-height: 415px; object-fit: contain; margin: auto; }
-.legend { justify-content: start; gap: 18px; margin-top: 8px; }
+.legend { justify-content: start; flex-wrap: wrap; gap: 8px 18px; margin-top: 8px; }
 .legend i {
   display: inline-block;
   margin-right: 7px;
@@ -89,8 +89,10 @@ canvas { width: 100%; max-height: 415px; object-fit: contain; margin: auto; }
   background: #53f6cc;
   border-radius: 50%;
 }
-#second i { background: #ffbf63; }
-.legend span:nth-child(3) i { border-radius: 2px; background: #657d9a; }
+.legend .echo-b i { background: #ffbf63; }
+.legend .echo-c i { background: #91c7ff; }
+.legend .echo-d i { background: #f4aafd; }
+.legend .outline i { border-radius: 2px; background: #657d9a; }
 .scale { margin-left: auto; }
 .poses { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin: 16px 0 20px; }
 .poses button { padding: 8px 0; }
@@ -144,7 +146,7 @@ summary { cursor: pointer; color: var(--accent); }
 #map button { border-radius: 5px; font-size: 16px; }
 #map .detected { background: #def5ed; color: #205849; }
 #map .recovered { background: #dce5ff; color: #24459e; }
-#map .singleOnly { background: #fff0d7; color: #744400; }
+#map .baselineOnly { background: #fff0d7; color: #744400; }
 #map .missed { background: #ffddd6; color: #973626; }
 #map .outside { background: #edf0f4; }
 #map [aria-current=true] { outline: 2px solid var(--ink); outline-offset: -3px; }

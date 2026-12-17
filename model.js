@@ -1,6 +1,9 @@
 // Centimetres, top view. Each body part is an ellipsoid (centre + three radii).
 const LowScan = (() => {
-  const sensors = [{ x: 0, y: 137 }, { x: -192, y: 0 }];
+  const sensors = [
+    { id: 'A', x: 0, y: 137 }, { id: 'B', x: -192, y: 0 },
+    { id: 'C', x: 0, y: -137 }, { id: 'D', x: 192, y: 0 }
+  ];
   const rays = 720;
   const scenes = {
     standing: '站立',
@@ -157,45 +160,55 @@ const LowScan = (() => {
     return widest;
   }
 
-  function measure({ scene, height, angle, dual, x = 0, y = 0, bodyScale = 1 }) {
+  const totalWidth = views => views.reduce((sum, view) => sum + view.cluster.width, 0);
+
+  function measure({ scene, height, angle, dual, sensorCount = dual ? 2 : 1, x = 0, y = 0, bodyScale = 1 }) {
     const shapes = section(scene, height, bodyScale);
     const radians = angle * Math.PI / 180;
-    const views = sensors.slice(0, dual ? 2 : 1).map(sensor => {
+    const views = sensors.slice(0, sensorCount).map(sensor => {
       const points = scan(sensor, shapes, radians, x, y);
       const cluster = widestCluster(points, sensor);
       return { sensor, points, span: diameter(points), cluster };
     });
     const separateSpan = Math.max(...views.map(view => view.span));
-    // Both sensors already report points in the same room coordinates.
-    const span = dual ? diameter(views.flatMap(view => view.points)) : separateSpan;
+    // All sensors already report points in the same room coordinates.
+    const span = views.length > 1 ? diameter(views.flatMap(view => view.points)) : separateSpan;
     const width = Math.max(...views.map(view => view.cluster.width));
-    const widthSum = views.reduce((sum, view) => sum + view.cluster.width, 0);
+    const widthSum = totalWidth(views);
     return { views, shapes, radians, span, separateSpan, width, widthSum, x, y };
   }
 
   function standingReference(height) {
-    const { views, widthSum } = measure({ scene: 'standing', height, angle: 0, dual: true });
-    return { single: views[0].cluster.width, dual: widthSum };
+    const { views, widthSum } = measure({ scene: 'standing', height, angle: 0, sensorCount: 4 });
+    return { single: views[0].cluster.width, dual: totalWidth(views.slice(0, 2)), four: widthSum };
   }
 
   function inside(limits, x, y) {
     return x >= limits.minX && x <= limits.maxX && y >= limits.minY && y <= limits.maxY;
   }
 
-  function roomSweep({ height, angle, threshold, singleThreshold = threshold, bodyScale = 1, metric = 'span' }) {
+  function roomSweep({
+    height, angle, threshold, baselineThreshold = threshold, bodyScale = 1,
+    metric = 'span', sensorCount = 2, baselineCount = 1, sampleEdges = false
+  }) {
     const limits = positionLimits('lying', angle, bodyScale);
     const exceeds = (value, limit) => metric === 'span' ? value >= limit : value > limit;
+    const evenlySpaced = (min, max, count) => Array.from({ length: count }, (_, i) =>
+      Math.round(min + (max - min) * i / (count - 1)));
+    const xs = sampleEdges ? evenlySpaced(limits.minX, limits.maxX, 7) : [-150, -100, -50, 0, 50, 100, 150];
+    const ys = sampleEdges ? evenlySpaced(limits.minY, limits.maxY, 5) : [-100, -50, 0, 50, 100];
     const cells = [];
-    for (let y = -100; y <= 100; y += 50) {
-      for (let x = -150; x <= 150; x += 50) {
+    for (const y of ys) {
+      for (const x of xs) {
         let status = 'outside';
         if (inside(limits, x, y)) {
-          const result = measure({ scene: 'lying', height, angle, dual: true, x, y, bodyScale });
-          const single = metric === 'span' ? result.views[0].span : result.views[0].cluster.width;
-          const singleDetects = exceeds(single, singleThreshold);
-          const dualDetects = exceeds(result[metric], threshold);
-          if (singleDetects) status = dualDetects ? 'detected' : 'singleOnly';
-          else status = dualDetects ? 'recovered' : 'missed';
+          const sample = { scene: 'lying', height, angle, x, y, bodyScale };
+          const baseline = measure({ ...sample, sensorCount: baselineCount })[metric];
+          const expanded = measure({ ...sample, sensorCount })[metric];
+          const baselineDetects = exceeds(baseline, baselineThreshold);
+          const expandedDetects = exceeds(expanded, threshold);
+          if (baselineDetects) status = expandedDetects ? 'detected' : 'baselineOnly';
+          else status = expandedDetects ? 'recovered' : 'missed';
         }
         cells.push({ x, y, status });
       }
@@ -206,7 +219,9 @@ const LowScan = (() => {
   const trialCount = 400;
   const referenceSpanThreshold = 65;
 
-  function runTrials({ height, threshold, metric = 'width', dual = true, count = trialCount, seed = 20261217 }) {
+  function runTrials({
+    height, threshold, metric = 'width', dual = true, sensorCount = dual ? 2 : 1, count = trialCount, seed = 20261217
+  }) {
     // A fixed seed lets each height/threshold use the same set of poses.
     let state = seed >>> 0;
     function integer(min, max) {
@@ -226,7 +241,7 @@ const LowScan = (() => {
         const { minX, maxX, minY, maxY } = positionLimits(scene, angle, bodyScale);
         const x = integer(minX, maxX);
         const y = integer(minY, maxY);
-        const sample = { scene, angle, bodyScale, x, y, height, threshold, dual };
+        const sample = { scene, angle, bodyScale, x, y, height, threshold, sensorCount };
         const result = measure(sample);
         if ((result.span >= referenceSpanThreshold) !== expected) spanErrors++;
         if ((result[metric] > threshold) !== expected) {

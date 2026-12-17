@@ -1,7 +1,7 @@
 const get = id => document.getElementById(id);
 const canvas = document.querySelector('canvas');
 const ctx = canvas.getContext('2d');
-const colors = ['#53f6cc', '#ffbf63'];
+const colors = ['#53f6cc', '#ffbf63', '#91c7ff', '#f4aafd'];
 const speeds = [1, 5, 10];
 let scene = 'standing';
 let speed = 1;
@@ -65,21 +65,22 @@ function draw({ views, shapes, radians, x, y }) {
     dot(sensor.x, sensor.y, 3.5, color);
     ctx.fillStyle = color;
     ctx.font = 'bold 10px sans-serif';
-    ctx.fillText(i ? 'B' : 'A', sensor.x + 10, sensor.y + 3);
+    ctx.fillText(sensor.id, sensor.x + 10, sensor.y + 3);
   });
 }
 
 function options() {
   const height = Number(get('height').value);
   const multiplier = Number(get('widthMultiplier').value);
-  const dual = get('dual').checked;
+  const sensorCount = Number(get('sensorCount').value);
   const references = LowScan.standingReference(height);
-  const singleThreshold = LowScan.widthThreshold(references.single, multiplier);
+  const reference = sensorCount === 4 ? references.four : sensorCount === 2 ? references.dual : references.single;
   const dualThreshold = LowScan.widthThreshold(references.dual, multiplier);
+  const fourThreshold = LowScan.widthThreshold(references.four, multiplier);
   return {
     scene, angle: Number(get('angle').value), height,
-    multiplier, dual, reference: dual ? references.dual : references.single,
-    singleThreshold, dualThreshold, threshold: dual ? dualThreshold : singleThreshold,
+    multiplier, sensorCount, reference,
+    dualThreshold, fourThreshold, threshold: LowScan.widthThreshold(reference, multiplier),
     x: Number(get('x').value), y: Number(get('y').value), bodyScale: Number(get('size').value) / 100
   };
 }
@@ -105,9 +106,10 @@ function compare(config) {
     const expected = LowScan.shouldWarn(pose);
     const result = positive ? (expected ? '预警' : '误报') : (expected ? '漏报' : '正常');
     const style = positive ? 'issue' : expected ? 'miss' : '';
+    const scale = config.sensorCount * 70;
     row.innerHTML = `<span>${label}</span>
-      <span class="track"><i style="width:${Math.min(100, width / 1.4)}%"></i>
-      <b style="left:${config.threshold / 1.4}%"></b></span>
+      <span class="track"><i style="width:${Math.min(100, 100 * width / scale)}%"></i>
+      <b style="left:${100 * config.threshold / scale}%"></b></span>
       <span>${width.toFixed(1)} cm</span><span class="${style}">${result}</span>`;
     row.onclick = () => {
       choose(pose, angle);
@@ -124,8 +126,8 @@ function choose(pose, angle) {
 }
 
 const cellLabels = {
-  detected: ['✓', '单台和双台均检出'], recovered: ['＋', '仅双台检出'],
-  singleOnly: ['△', '仅单台检出'], missed: ['×', '两者均漏报'], outside: ['—', '超出放置范围']
+  detected: ['✓', '两台和四台均检出'], recovered: ['＋', '仅四台检出'],
+  baselineOnly: ['△', '仅两台检出'], missed: ['×', '两种布置均漏报'], outside: ['—', '超出放置范围']
 };
 let lastMapKey;
 function updateMap(config) {
@@ -134,7 +136,10 @@ function updateMap(config) {
   if (key !== lastMapKey) {
     lastMapKey = key;
     grid.replaceChildren();
-    const cells = LowScan.roomSweep({ ...config, threshold: config.dualThreshold, metric: 'widthSum' });
+    const cells = LowScan.roomSweep({
+      ...config, threshold: config.fourThreshold, baselineThreshold: config.dualThreshold,
+      metric: 'widthSum', sensorCount: 4, baselineCount: 2, sampleEdges: true
+    });
     for (const { x, y, status } of cells) {
       const button = document.createElement('button');
       button.dataset.position = [x, y].join(',');
@@ -153,8 +158,8 @@ function updateMap(config) {
     const valid = cells.filter(c => c.status !== 'outside').length;
     const missed = cells.filter(c => c.status === 'missed').length;
     const recovered = cells.filter(c => c.status === 'recovered').length;
-    const singleOnly = cells.filter(c => c.status === 'singleOnly').length;
-    get('mapStats').textContent = valid + ' 个有效位置 · A 漏报 ' + (missed + recovered) + ' 个 · 双雷达漏报 ' + (missed + singleOnly) + ' 个';
+    const baselineOnly = cells.filter(c => c.status === 'baselineOnly').length;
+    get('mapStats').textContent = valid + ' 个有效位置 · 两台漏报 ' + (missed + recovered) + ' 个 · 四台漏报 ' + (missed + baselineOnly) + ' 个';
   }
   for (const button of grid.children) {
     const selected = scene === 'lying' && button.dataset.position === [config.x, config.y].join(',');
@@ -184,13 +189,15 @@ function refresh(x = Number(get('x').value), y = Number(get('y').value)) {
   get('standingReference').value = config.reference.toFixed(2) + ' cm';
   get('thresholdVal').value = '阈值 ' + config.threshold.toFixed(2) + ' cm';
   get('mode').textContent = LowScan.scenes[scene] + ' · ' + config.angle + '° · 离地 ' + config.height + ' cm';
-  get('second').hidden = !config.dual;
-  get('widthLabel').textContent = config.dual ? '两台单段宽度之和' : '最宽的一段回波';
+  for (const item of document.querySelectorAll('[data-sensor-count]')) {
+    item.hidden = Number(item.dataset.sensorCount) > config.sensorCount;
+  }
+  get('widthLabel').textContent = config.sensorCount > 1 ? '各台单段宽度之和' : '最宽的一段回波';
   get('width').textContent = measurement.widthSum.toFixed(2) + ' cm';
   get('comparison').textContent = measurement.widthSum > config.threshold ? '超过阈值' : '未超过阈值';
   get('spanReference').textContent = '整体跨度（对照） ' + measurement.span.toFixed(1) + ' cm';
-  get('breakdown').textContent = measurement.views.map((v, i) =>
-    (i ? 'B ' : 'A ') + v.cluster.width.toFixed(4) + ' cm').join('  /  ');
+  get('breakdown').textContent = measurement.views.map(v =>
+    v.sensor.id + ' ' + v.cluster.width.toFixed(4) + ' cm').join('  /  ');
   draw(measurement);
   compare(config);
   updateMap(config);
@@ -256,45 +263,49 @@ get('speed').onclick = () => {
 };
 let replaySample;
 get('runTrials').onclick = () => {
-  const { height, threshold, multiplier, dual } = settings;
-  const { rows, example } = LowScan.runTrials({ height, threshold, metric: 'widthSum', dual });
+  const { height, dualThreshold, fourThreshold, multiplier } = settings;
+  const shared = { height, metric: 'widthSum' };
+  const two = LowScan.runTrials({ ...shared, threshold: dualThreshold, sensorCount: 2 });
+  const four = LowScan.runTrials({ ...shared, threshold: fourThreshold, sensorCount: 4 });
   const format = (errors, count) => errors + ' / ' + count + ' (' + (100 * errors / count).toFixed(1) + '%)';
   get('trialRows').replaceChildren();
-  for (const { scene, count, spanErrors, widthErrors } of rows) {
+  for (const [i, { scene, count, widthErrors }] of two.rows.entries()) {
     const row = get('trialRows').insertRow();
     const name = document.createElement('th');
     name.scope = 'row';
     name.textContent = LowScan.scenes[scene];
     row.append(name);
     row.insertCell().textContent = LowScan.shouldWarn(scene) ? '漏报' : '误报';
-    row.insertCell().textContent = format(spanErrors, count);
     row.insertCell().textContent = format(widthErrors, count);
+    row.insertCell().textContent = format(four.rows[i].widthErrors, count);
   }
-  get('trialSettings').textContent = '共 ' + (rows.length * LowScan.trialCount) + ' 次模拟 · 高度 ' + height +
-    ' cm · ' + multiplier + ' 倍（' + threshold + ' cm） · 旧跨度阈值 ' + LowScan.referenceSpanThreshold + ' cm';
+  get('trialSettings').textContent = (two.rows.length * LowScan.trialCount) + ' 个相同样本 · 离地 ' + height +
+    ' cm · ' + multiplier + ' 倍 · 两台阈值 ' + dualThreshold.toFixed(2) + ' cm · 四台阈值 ' + fourThreshold.toFixed(2) + ' cm';
   get('trialTable').hidden = false;
+  const example = four.example ?? two.example;
   replaySample = example && { ...example, multiplier };
   get('replayTrial').hidden = !replaySample;
   if (replaySample) {
-    get('replayTrial').textContent = '回放宽度漏报 · ' + LowScan.scenes[replaySample.scene];
+    get('replayTrial').textContent = '回放' + (replaySample.sensorCount === 4 ? '四台' : '两台') +
+      '漏报 · ' + LowScan.scenes[replaySample.scene];
   }
 };
 get('replayTrial').onclick = () => {
   if (!replaySample) return;
-  const { angle, bodyScale, x, y, height, multiplier, dual } = replaySample;
+  const { angle, bodyScale, x, y, height, multiplier, sensorCount } = replaySample;
   scene = replaySample.scene;
   get('angle').value = angle;
   get('size').value = Math.round(bodyScale * 100);
   get('height').value = height;
   get('widthMultiplier').value = multiplier;
-  get('dual').checked = dual;
+  get('sensorCount').value = sensorCount;
   refresh(x, y);
   canvas.scrollIntoView({ block: 'center' });
 };
 get('reset').onclick = () => {
   for (const id of ['angle', 'height', 'size', 'x', 'y']) get(id).value = get(id).defaultValue;
   get('widthMultiplier').value = get('widthMultiplier').querySelector('[selected]').value;
-  get('dual').checked = get('dual').defaultChecked;
+  get('sensorCount').value = get('sensorCount').querySelector('[selected]').value;
   speed = 1;
   replaySample = null;
   get('trialSettings').textContent = '';
@@ -313,5 +324,5 @@ for (const [key, name] of Object.entries(LowScan.scenes)) {
 for (const button of document.querySelectorAll('[data-angle]')) {
   button.onclick = () => choose(scene, button.dataset.angle);
 }
-for (const id of ['angle', 'height', 'widthMultiplier', 'dual', 'x', 'y', 'size']) get(id).oninput = () => refresh();
+for (const id of ['angle', 'height', 'widthMultiplier', 'sensorCount', 'x', 'y', 'size']) get(id).oninput = () => refresh();
 refresh();

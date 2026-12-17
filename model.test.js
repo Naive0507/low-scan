@@ -108,6 +108,21 @@ test('10 cm scan uses the sum of matching standing widths as the reference', () 
   assert.equal(phase(kneeling.widthSum, threshold, 60), 'warning');
 });
 
+test('four walls cover a corner lying pose missed by two radars', () => {
+  const height = 10;
+  const reference = standingReference(height);
+  assert.equal(widthThreshold(reference.four, 1.3), 43.8);
+  const cells = roomSweep({
+    height, angle: 130, bodyScale: 0.8, metric: 'widthSum', sampleEdges: true,
+    sensorCount: 4, baselineCount: 2, threshold: 43.8, baselineThreshold: 21.9
+  });
+  const corner = cells[6];
+  assert.deepEqual(corner, { x: 140, y: -78, status: 'recovered' });
+  const result = measure({ scene: 'lying', height, angle: 130, bodyScale: 0.8, x: corner.x, y: corner.y, sensorCount: 4 });
+  assert.deepEqual(result.views.map(view => view.sensor.id), ['A', 'B', 'C', 'D']);
+  assert.ok(result.widthSum > 43.8);
+});
+
 test('reproduce the angle sweep at the centre of the room', () => {
   for (const dual of [false, true]) {
     let missed = 0;
