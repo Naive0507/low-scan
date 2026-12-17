@@ -74,7 +74,7 @@ function options() {
 function compare(config) {
   get('rows').replaceChildren();
   const cases = [
-    ['standing', 0], ['kneeling', 0], ['sitting', 0], ['bag', 0],
+    ['standing', 0], ['kneeling', 0], ['sitting', 0],
     ['lying', 0], ['lying', 45], ['lying', 90]
   ];
   for (const [pose, angle] of cases) {
@@ -237,10 +237,48 @@ get('speed').onclick = () => {
   speed = speeds[(speeds.indexOf(speed) + 1) % speeds.length];
   get('speed').textContent = speed + '×';
 };
+let replaySample;
+get('runTrials').onclick = () => {
+  const { height, threshold } = options();
+  const { rows, example } = LowScan.runTrials({ height, threshold });
+  const format = (errors, count) => errors + ' / ' + count + ' (' + (100 * errors / count).toFixed(1) + '%)';
+  get('trialRows').replaceChildren();
+  for (const { scene, count, singleErrors, dualErrors } of rows) {
+    const row = get('trialRows').insertRow();
+    const name = document.createElement('th');
+    name.scope = 'row';
+    name.textContent = LowScan.scenes[scene];
+    row.append(name);
+    row.insertCell().textContent = scene === 'lying' ? '漏报' : '误报';
+    row.insertCell().textContent = format(singleErrors, count);
+    row.insertCell().textContent = format(dualErrors, count);
+  }
+  get('trialSettings').textContent = '共 ' + (rows.length * LowScan.trialCount) + ' 次模拟 · 高度 ' + height + ' cm · 阈值 ' + threshold + ' cm';
+  get('trialTable').hidden = false;
+  replaySample = example;
+  get('replayTrial').hidden = !example;
+  if (example) get('replayTrial').textContent = example.dual ? '回放双雷达漏报' : '回放单雷达漏报';
+};
+get('replayTrial').onclick = () => {
+  if (!replaySample) return;
+  const { angle, bodyScale, x, y, height, threshold, dual } = replaySample;
+  scene = replaySample.scene;
+  get('angle').value = angle;
+  get('size').value = Math.round(bodyScale * 100);
+  get('height').value = height;
+  get('threshold').value = threshold;
+  get('dual').checked = dual;
+  refresh(x, y);
+  canvas.scrollIntoView({ block: 'center' });
+};
 get('reset').onclick = () => {
   for (const id of ['angle', 'height', 'threshold', 'size', 'x', 'y']) get(id).value = get(id).defaultValue;
   get('dual').checked = false;
   speed = 1;
+  replaySample = null;
+  get('trialSettings').textContent = '';
+  get('trialTable').hidden = true;
+  get('replayTrial').hidden = true;
   get('speed').textContent = '1×';
   choose('lying', 0);
 };

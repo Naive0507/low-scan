@@ -33,7 +33,7 @@
         <h2>实验设置</h2>
         <div class="poses" id="poses" role="group" aria-label="选择场景"></div>
         <label for="angle">目标朝向 <output id="angleVal"></output></label>
-        <input type="range" min="0" max="180" step="1" value="0" id="angle">
+        <input type="range" min="0" max="359" step="1" value="0" id="angle">
         <div class="quick">
           <button data-angle="0">横向 0°</button>
           <button data-angle="45">斜向 45°</button>
@@ -79,6 +79,17 @@
       <h2>同一组参数下的场景对比</h2>
       <p>点选场景可回看扫描。假设姿态保持 60 秒，只有躺地被标为应预警。</p>
       <div id="rows"></div>
+    </section>
+    <section class="panel results" aria-labelledby="trialsHeading">
+      <h2 id="trialsHeading">随机姿态实验</h2>
+      <p>在同一个空房间里，每种姿态模拟 400 次，随机改变方向、尺寸和位置。两种雷达布置使用同一批样本。</p>
+      <button id="runTrials">按当前高度和阈值运行</button>
+      <p id="trialSettings" role="status"></p>
+      <table id="trialTable" hidden>
+        <thead><tr><th scope="col">姿态</th><th scope="col">指标</th><th scope="col">单雷达 A</th><th scope="col">双雷达 A+B</th></tr></thead>
+        <tbody id="trialRows"></tbody>
+      </table>
+      <button id="replayTrial" hidden>回放一次躺地漏报</button>
     </section>
     <footer>教学仿真 · 使用合成数据，仅在页面内模拟报警。调整设置会重置计时。</footer>
   </main>

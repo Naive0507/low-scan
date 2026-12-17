@@ -6,7 +6,6 @@ const LowScan = (() => {
     kneeling: '跪地',
     sitting: '坐地',
     lying: '躺地',
-    bag: '大包',
     empty: '空房间'
   };
   const mirror = (part) => [part, part.map((n, i) => i === 1 ? -n : n)];
@@ -35,7 +34,6 @@ const LowScan = (() => {
       ...mirror([64, 10, 7, 24, 7, 7]),
       ...mirror([83, 10, 12, 6, 6, 12])
     ],
-    bag: [[0, 0, 20, 42, 23, 20]],
     empty: []
   };
 
@@ -150,6 +148,45 @@ const LowScan = (() => {
     return cells;
   }
 
+  const trialCount = 400;
+
+  function runTrials({ height, threshold, count = trialCount, seed = 20261217 }) {
+    // A fixed seed lets each height/threshold use the same set of poses.
+    let state = seed >>> 0;
+    function integer(min, max) {
+      state = (Math.imul(1664525, state) + 1013904223) >>> 0;
+      return min + Math.floor((state / 2 ** 32) * (max - min + 1));
+    }
+
+    let firstSingleMiss = null;
+    let firstDualMiss = null;
+    const rows = [];
+    for (const scene of ['lying', 'standing', 'kneeling', 'sitting']) {
+      const shouldWarn = scene === 'lying';
+      let singleErrors = 0;
+      let dualErrors = 0;
+      for (let trial = 0; trial < count; trial++) {
+        const angle = integer(0, 359);
+        const bodyScale = integer(80, 120) / 100;
+        const { minX, maxX, minY, maxY } = positionLimits(scene, angle, bodyScale);
+        const x = integer(minX, maxX);
+        const y = integer(minY, maxY);
+        const sample = { scene, angle, bodyScale, x, y, height, threshold };
+        const { views, span } = measure({ ...sample, dual: true });
+        if ((views[0].span >= threshold) !== shouldWarn) {
+          singleErrors++;
+          if (shouldWarn) firstSingleMiss ??= { ...sample, dual: false };
+        }
+        if ((span >= threshold) !== shouldWarn) {
+          dualErrors++;
+          if (shouldWarn) firstDualMiss ??= { ...sample, dual: true };
+        }
+      }
+      rows.push({ scene, count, singleErrors, dualErrors });
+    }
+    return { rows, example: firstDualMiss ?? firstSingleMiss };
+  }
+
   // One trial holds a single pose continuously from t=0.
   function phase(span, threshold, seconds, cancelled = false) {
     if (span < threshold) return 'clear';
@@ -158,7 +195,7 @@ const LowScan = (() => {
     if (seconds >= 60) return 'warning';
     return 'watch';
   }
-  return { scenes, measure, phase, diameter, positionLimits, inside, roomSweep };
+  return { scenes, measure, phase, diameter, positionLimits, inside, roomSweep, runTrials, trialCount };
 })();
 
 if (typeof module !== 'undefined') module.exports = LowScan;

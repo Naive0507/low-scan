@@ -139,6 +139,11 @@ summary { cursor: pointer; color: var(--accent); }
 #map [aria-current=true] { outline: 2px solid var(--ink); outline-offset: -3px; }
 .key { margin: 10px 0 4px; font-size: 13px; }
 #mapStats { font-size: 15px; }
+#trialSettings { margin: 12px 0 8px; }
+#trialTable { width: 100%; border-collapse: collapse; text-align: left; }
+#trialTable th, #trialTable td { padding: 8px; border-bottom: 1px solid var(--line); }
+#trialTable thead { background: #edf2ff; }
+#replayTrial { margin-top: 12px; }
 @media(max-width: 920px) {
   .columns { grid-template-columns: 1.4fr 1fr; gap: 12px; }
   .panel, .plot { padding: 16px; }
@@ -163,5 +168,7 @@ summary { cursor: pointer; color: var(--accent); }
   #speed { min-width: 37px; }
   #timeVal { min-width: 70px; font-size: 12px; }
   .row { grid-template-columns: 78px 1fr 60px 50px; font-size: 12px; gap: 6px; padding: 9px 0; }
+  #trialTable { font-size: 12px; }
+  #trialTable th, #trialTable td { padding: 6px 3px; }
   .timing, .results { margin-top: 12px; }
 }

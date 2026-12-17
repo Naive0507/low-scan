@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { measure, phase, diameter, roomSweep, positionLimits, inside } = require('./model');
+const { measure, phase, diameter, roomSweep, positionLimits, inside, runTrials } = require('./model');
 
 const defaults = { scene: 'lying', height: 12, angle: 0, dual: false };
 
@@ -43,10 +43,23 @@ test('changing the height changes the slice', () => {
   assert.ok(measure({ ...defaults, height: 25 }).span < 110);
 });
 
-test('the same threshold applies to a bag and a lying person', () => {
-  const bag = measure({ ...defaults, scene: 'bag' });
-  assert.equal(phase(bag.span, 110, 70), 'clear');
-  assert.equal(phase(bag.span, 65, 70), 'alert');
+test('sitting spans can trigger a false alarm at a lower threshold', () => {
+  const sitting = measure({ ...defaults, scene: 'sitting' });
+  assert.equal(phase(sitting.span, 110, 70), 'clear');
+  assert.equal(phase(sitting.span, 90, 70), 'alert');
+});
+
+test('paired trials are reproducible and replay a valid missed pose', () => {
+  const config = { height: 12, threshold: 110, count: 120 };
+  const result = runTrials(config);
+  assert.deepEqual(result, runTrials(config));
+  const [lying, ...otherPoses] = result.rows;
+  assert.equal(lying.scene, 'lying');
+  assert.ok(lying.singleErrors > lying.dualErrors);
+  assert.ok(otherPoses.every(row => row.count === config.count && row.dualErrors >= row.singleErrors));
+  const { scene, angle, bodyScale, x, y } = result.example;
+  assert.ok(inside(positionLimits(scene, angle, bodyScale), x, y));
+  assert.ok(measure(result.example).span < config.threshold);
 });
 
 test('warning starts at 60 seconds, cancellation stops escalation', () => {
