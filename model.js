@@ -11,7 +11,7 @@ const LowScan = (() => {
     empty: '空房间'
   };
   const shouldWarn = scene => scene === 'lying' || scene === 'sitting' || scene === 'kneeling';
-  const widthThreshold = calfWidth => calfWidth * 1.5;
+  const widthThreshold = (calfWidth, multiplier = 1.5) => Math.round(calfWidth * multiplier * 100) / 100;
   const mirror = (part) => [part, part.map((n, i) => i === 1 ? -n : n)];
   const standing = offset => [
     ...mirror([4, offset, 5, 13, 5, 5]),

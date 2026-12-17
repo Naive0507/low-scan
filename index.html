@@ -43,7 +43,12 @@
         <input type="range" min="3" max="25" value="12" id="height">
         <label for="calfWidth">小腿参考宽度 <output id="calfWidthVal"></output></label>
         <input type="range" min="4" max="30" step="0.5" value="10" id="calfWidth">
-        <p class="key">触发宽度为参考宽度的 1.5 倍，当前阈值 <output id="thresholdVal"></output>。</p>
+        <label for="widthMultiplier">宽度倍率 <output id="thresholdVal"></output></label>
+        <select id="widthMultiplier">
+          <option value="1.2" selected>1.2 倍</option>
+          <option value="1.3">1.3 倍</option>
+          <option value="1.5">1.5 倍</option>
+        </select>
         <label class="toggle">启用侧面雷达 B <input type="checkbox" id="dual" role="switch" checked></label>
         <details><summary>位置与模型尺寸</summary>
           <label for="x">左右位置 <output id="xVal"></output></label>
