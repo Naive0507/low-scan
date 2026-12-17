@@ -41,8 +41,9 @@
         </div>
         <label for="height">扫描面离地高度 <output id="heightVal"></output></label>
         <input type="range" min="3" max="25" value="12" id="height">
-        <label for="threshold">单段回波宽度阈值 <output id="thresholdVal"></output></label>
-        <input type="range" min="5" max="80" step="1" value="11" id="threshold">
+        <label for="calfWidth">小腿参考宽度 <output id="calfWidthVal"></output></label>
+        <input type="range" min="4" max="30" step="0.5" value="10" id="calfWidth">
+        <p class="key">触发宽度为参考宽度的 1.5 倍，当前阈值 <output id="thresholdVal"></output>。</p>
         <label class="toggle">启用侧面雷达 B <input type="checkbox" id="dual" role="switch" checked></label>
         <details><summary>位置与模型尺寸</summary>
           <label for="x">左右位置 <output id="xVal"></output></label>
@@ -77,7 +78,7 @@
     </section>
     <section class="panel results">
       <h2>同一组参数下的场景对比</h2>
-      <p>点选场景可回看扫描。坐地和躺地保持 60 秒应预警。站立和跪地作为正常对照。</p>
+      <p>点选场景可回看扫描。跪地、坐地和躺地保持 60 秒应预警。站立作为正常对照。</p>
       <div id="rows"></div>
     </section>
     <section class="panel results" aria-labelledby="trialsHeading">

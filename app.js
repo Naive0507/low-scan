@@ -69,9 +69,10 @@ function draw({ views, shapes, radians, x, y }) {
 }
 
 function options() {
+  const calfWidth = Number(get('calfWidth').value);
   return {
     scene, angle: Number(get('angle').value), height: Number(get('height').value),
-    threshold: Number(get('threshold').value), dual: get('dual').checked,
+    calfWidth, threshold: LowScan.widthThreshold(calfWidth), dual: get('dual').checked,
     x: Number(get('x').value), y: Number(get('y').value), bodyScale: Number(get('size').value) / 100
   };
 }
@@ -93,7 +94,7 @@ function compare(config) {
       continue;
     }
     const { width } = LowScan.measure({ ...config, scene: pose, angle });
-    const positive = width >= config.threshold;
+    const positive = width > config.threshold;
     const expected = LowScan.shouldWarn(pose);
     const result = positive ? (expected ? '预警' : '误报') : (expected ? '漏报' : '正常');
     const style = positive ? 'issue' : expected ? 'miss' : '';
@@ -172,11 +173,12 @@ function refresh(x = Number(get('x').value), y = Number(get('y').value)) {
   }
   get('angleVal').value = config.angle + '°';
   get('heightVal').value = config.height + ' cm';
+  get('calfWidthVal').value = config.calfWidth + ' cm';
   get('thresholdVal').value = config.threshold + ' cm';
   get('mode').textContent = LowScan.scenes[scene] + ' · ' + config.angle + '° · 离地 ' + config.height + ' cm';
   get('second').hidden = !config.dual;
   get('width').textContent = measurement.width.toFixed(1) + ' cm';
-  get('comparison').textContent = measurement.width >= config.threshold ? '达到阈值' : '低于阈值';
+  get('comparison').textContent = measurement.width > config.threshold ? '超过阈值' : '未超过阈值';
   get('spanReference').textContent = '整体跨度（对照） ' + measurement.span.toFixed(1) + ' cm';
   get('breakdown').textContent = measurement.views.map((v, i) =>
     (i ? 'B ' : 'A ') + v.cluster.width.toFixed(1) + ' cm').join('  /  ');
@@ -245,7 +247,7 @@ get('speed').onclick = () => {
 };
 let replaySample;
 get('runTrials').onclick = () => {
-  const { height, threshold } = options();
+  const { height, threshold, calfWidth } = options();
   const { rows, example } = LowScan.runTrials({ height, threshold });
   const format = (errors, count) => errors + ' / ' + count + ' (' + (100 * errors / count).toFixed(1) + '%)';
   get('trialRows').replaceChildren();
@@ -262,7 +264,7 @@ get('runTrials').onclick = () => {
   get('trialSettings').textContent = '共 ' + (rows.length * LowScan.trialCount) + ' 次模拟 · 高度 ' + height +
     ' cm · 宽度阈值 ' + threshold + ' cm · 旧跨度阈值 ' + LowScan.referenceSpanThreshold + ' cm';
   get('trialTable').hidden = false;
-  replaySample = example;
+  replaySample = example && { ...example, calfWidth };
   get('replayTrial').hidden = !replaySample;
   if (replaySample) {
     get('replayTrial').textContent = '回放宽度漏报 · ' + LowScan.scenes[replaySample.scene];
@@ -270,18 +272,18 @@ get('runTrials').onclick = () => {
 };
 get('replayTrial').onclick = () => {
   if (!replaySample) return;
-  const { angle, bodyScale, x, y, height, threshold, dual } = replaySample;
+  const { angle, bodyScale, x, y, height, calfWidth, dual } = replaySample;
   scene = replaySample.scene;
   get('angle').value = angle;
   get('size').value = Math.round(bodyScale * 100);
   get('height').value = height;
-  get('threshold').value = threshold;
+  get('calfWidth').value = calfWidth;
   get('dual').checked = dual;
   refresh(x, y);
   canvas.scrollIntoView({ block: 'center' });
 };
 get('reset').onclick = () => {
-  for (const id of ['angle', 'height', 'threshold', 'size', 'x', 'y']) get(id).value = get(id).defaultValue;
+  for (const id of ['angle', 'height', 'calfWidth', 'size', 'x', 'y']) get(id).value = get(id).defaultValue;
   get('dual').checked = get('dual').defaultChecked;
   speed = 1;
   replaySample = null;
@@ -301,5 +303,5 @@ for (const [key, name] of Object.entries(LowScan.scenes)) {
 for (const button of document.querySelectorAll('[data-angle]')) {
   button.onclick = () => choose(scene, button.dataset.angle);
 }
-for (const id of ['angle', 'height', 'threshold', 'dual', 'x', 'y', 'size']) get(id).oninput = () => refresh();
+for (const id of ['angle', 'height', 'calfWidth', 'dual', 'x', 'y', 'size']) get(id).oninput = () => refresh();
 refresh();

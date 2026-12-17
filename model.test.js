@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { shouldWarn, measure, phase, diameter, roomSweep, positionLimits, inside, runTrials } = require('./model');
+const { shouldWarn, widthThreshold, measure, phase, diameter, roomSweep, positionLimits, inside, runTrials } = require('./model');
 
 const defaults = { scene: 'lying', height: 12, angle: 0, dual: false };
 
@@ -50,18 +50,21 @@ test('spacing the feet does not inflate the width used for an alert', () => {
   const narrow = measure({ ...defaults, scene: 'standing', angle: 90, dual: true });
   const wide = measure({ ...defaults, scene: 'wideStanding', angle: 90, dual: true });
   assert.ok(wide.span > 65 && wide.span > 2 * narrow.span);
-  assert.ok(narrow.width < 11 && wide.width < 11);
-  assert.equal(phase(wide.width, 11, 70), 'clear');
+  const threshold = widthThreshold(10);
+  assert.ok(narrow.width < threshold && wide.width < threshold);
+  assert.equal(phase(wide.width, threshold, 70), 'clear');
 });
 
-test('the demo threshold warns for sitting and lying after a minute', () => {
-  for (const scene of ['lying', 'sitting', 'standing', 'wideStanding', 'empty']) {
-    const expected = ['lying', 'sitting'].includes(scene);
+test('the demo threshold warns for kneeling, sitting and lying after a minute', () => {
+  const threshold = widthThreshold(10);
+  for (const scene of ['lying', 'sitting', 'kneeling', 'standing', 'wideStanding', 'empty']) {
+    const expected = ['lying', 'sitting', 'kneeling'].includes(scene);
     const { width } = measure({ ...defaults, scene, dual: true });
     assert.equal(shouldWarn(scene), expected);
-    assert.equal(phase(width, 11, 59.99), expected ? 'watch' : 'clear');
-    assert.equal(phase(width, 11, 60), expected ? 'warning' : 'clear');
-    assert.equal(phase(width, 11, 70), expected ? 'alert' : 'clear');
+    assert.equal(phase(width, threshold, 59.99), expected ? 'watch' : 'clear');
+    assert.equal(phase(width, threshold, 60), expected ? 'warning' : 'clear');
+    assert.equal(phase(width, threshold, 70), expected ? 'alert' : 'clear');
+    if (expected) assert.equal(phase(width, threshold, 70, true), 'cancelled');
   }
 });
 
@@ -73,19 +76,22 @@ test('paired trials are reproducible and replay a valid missed pose', () => {
   for (const row of result.rows) assert.equal(row.count, config.count);
   const wide = result.rows.find(row => row.scene === 'wideStanding');
   assert.ok(wide.spanErrors > 0 && wide.widthErrors === 0);
-  assert.equal(shouldWarn('kneeling'), false);
   const { scene, angle, bodyScale, x, y } = result.example;
   assert.ok(inside(positionLimits(scene, angle, bodyScale), x, y));
-  assert.ok(measure(result.example).width < config.threshold);
+  assert.ok(measure(result.example).width <= config.threshold);
 });
 
-test('warning starts at 60 seconds, cancellation stops escalation', () => {
-  assert.equal(phase(109, 110, 70), 'clear');
-  assert.equal(phase(110, 110, 59.99), 'watch');
-  assert.equal(phase(110, 110, 60), 'warning');
-  assert.equal(phase(110, 110, 69.99), 'warning');
-  assert.equal(phase(110, 110, 70), 'alert');
-  assert.equal(phase(110, 110, 70, true), 'cancelled');
+test('strictly exceeding 1.5 times the calf width starts the warning timer', () => {
+  const threshold = widthThreshold(10);
+  assert.equal(threshold, 15);
+  assert.equal(widthThreshold(12), 18);
+  assert.equal(phase(14.99, threshold, 70), 'clear');
+  assert.equal(phase(15, threshold, 70), 'clear');
+  assert.equal(phase(15.01, threshold, 59.99), 'watch');
+  assert.equal(phase(15.01, threshold, 60), 'warning');
+  assert.equal(phase(15.01, threshold, 69.99), 'warning');
+  assert.equal(phase(15.01, threshold, 70), 'alert');
+  assert.equal(phase(15.01, threshold, 70, true), 'cancelled');
 });
 
 test('reproduce the angle sweep at the centre of the room', () => {

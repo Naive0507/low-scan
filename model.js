@@ -10,7 +10,8 @@ const LowScan = (() => {
     lying: '躺地',
     empty: '空房间'
   };
-  const shouldWarn = scene => scene === 'lying' || scene === 'sitting';
+  const shouldWarn = scene => scene === 'lying' || scene === 'sitting' || scene === 'kneeling';
+  const widthThreshold = calfWidth => calfWidth * 1.5;
   const mirror = (part) => [part, part.map((n, i) => i === 1 ? -n : n)];
   const standing = offset => [
     ...mirror([4, offset, 5, 13, 5, 5]),
@@ -177,6 +178,7 @@ const LowScan = (() => {
 
   function roomSweep({ height, angle, threshold, bodyScale = 1, metric = 'span' }) {
     const limits = positionLimits('lying', angle, bodyScale);
+    const exceeds = value => metric === 'width' ? value > threshold : value >= threshold;
     const cells = [];
     for (let y = -100; y <= 100; y += 50) {
       for (let x = -150; x <= 150; x += 50) {
@@ -184,8 +186,8 @@ const LowScan = (() => {
         if (inside(limits, x, y)) {
           const result = measure({ scene: 'lying', height, angle, dual: true, x, y, bodyScale });
           const single = metric === 'width' ? result.views[0].cluster.width : result.views[0].span;
-          if (single >= threshold) status = 'detected';
-          else if (result[metric] >= threshold) status = 'recovered';
+          if (exceeds(single)) status = 'detected';
+          else if (exceeds(result[metric])) status = 'recovered';
           else status = 'missed';
         }
         cells.push({ x, y, status });
@@ -220,7 +222,7 @@ const LowScan = (() => {
         const sample = { scene, angle, bodyScale, x, y, height, threshold, dual: true };
         const { span, width } = measure(sample);
         if ((span >= referenceSpanThreshold) !== expected) spanErrors++;
-        if ((width >= threshold) !== expected) {
+        if ((width > threshold) !== expected) {
           widthErrors++;
           if (expected) example ??= sample;
         }
@@ -232,13 +234,13 @@ const LowScan = (() => {
 
   // One trial holds a single pose continuously from t=0.
   function phase(width, threshold, seconds, cancelled = false) {
-    if (width < threshold) return 'clear';
+    if (width <= threshold) return 'clear';
     if (cancelled) return 'cancelled';
     if (seconds >= 70) return 'alert';
     if (seconds >= 60) return 'warning';
     return 'watch';
   }
-  return { scenes, shouldWarn, measure, phase, diameter, positionLimits, inside, roomSweep, runTrials, trialCount, referenceSpanThreshold };
+  return { scenes, shouldWarn, widthThreshold, measure, phase, diameter, positionLimits, inside, roomSweep, runTrials, trialCount, referenceSpanThreshold };
 })();
 
 if (typeof module !== 'undefined') module.exports = LowScan;
