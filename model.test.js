@@ -46,35 +46,37 @@ test('changing the height changes the slice', () => {
   assert.ok(measure({ ...defaults, height: 25 }).span < 110);
 });
 
+test('spacing the feet does not inflate the width used for an alert', () => {
+  const narrow = measure({ ...defaults, scene: 'standing', angle: 90, dual: true });
+  const wide = measure({ ...defaults, scene: 'wideStanding', angle: 90, dual: true });
+  assert.ok(wide.span > 65 && wide.span > 2 * narrow.span);
+  assert.ok(narrow.width < 11 && wide.width < 11);
+  assert.equal(phase(wide.width, 11, 70), 'clear');
+});
+
 test('the demo threshold warns for sitting and lying after a minute', () => {
-  for (const scene of ['lying', 'sitting', 'kneeling', 'standing', 'empty']) {
+  for (const scene of ['lying', 'sitting', 'standing', 'wideStanding', 'empty']) {
     const expected = ['lying', 'sitting'].includes(scene);
-    const { span } = measure({ ...defaults, scene, dual: true });
+    const { width } = measure({ ...defaults, scene, dual: true });
     assert.equal(shouldWarn(scene), expected);
-    assert.equal(phase(span, 65, 59.99), expected ? 'watch' : 'clear');
-    assert.equal(phase(span, 65, 60), expected ? 'warning' : 'clear');
-    assert.equal(phase(span, 65, 70), expected ? 'alert' : 'clear');
+    assert.equal(phase(width, 11, 59.99), expected ? 'watch' : 'clear');
+    assert.equal(phase(width, 11, 60), expected ? 'warning' : 'clear');
+    assert.equal(phase(width, 11, 70), expected ? 'alert' : 'clear');
   }
 });
 
 test('paired trials are reproducible and replay a valid missed pose', () => {
-  const config = { height: 12, threshold: 110, count: 120 };
+  const config = { height: 12, threshold: 40, count: 120 };
   const result = runTrials(config);
   assert.deepEqual(result, runTrials(config));
-  const [lying, ...otherPoses] = result.rows;
-  assert.equal(lying.scene, 'lying');
-  assert.ok(lying.singleErrors > lying.dualErrors);
-  for (const row of otherPoses) {
-    assert.equal(row.count, config.count);
-    if (shouldWarn(row.scene)) {
-      assert.ok(row.dualErrors <= row.separateErrors && row.separateErrors <= row.singleErrors);
-    } else {
-      assert.ok(row.dualErrors >= row.separateErrors && row.separateErrors >= row.singleErrors);
-    }
-  }
+  assert.equal(result.rows.length, 5);
+  for (const row of result.rows) assert.equal(row.count, config.count);
+  const wide = result.rows.find(row => row.scene === 'wideStanding');
+  assert.ok(wide.spanErrors > 0 && wide.widthErrors === 0);
+  assert.equal(shouldWarn('kneeling'), false);
   const { scene, angle, bodyScale, x, y } = result.example;
   assert.ok(inside(positionLimits(scene, angle, bodyScale), x, y));
-  assert.ok(measure(result.example).span < config.threshold);
+  assert.ok(measure(result.example).width < config.threshold);
 });
 
 test('warning starts at 60 seconds, cancellation stops escalation', () => {

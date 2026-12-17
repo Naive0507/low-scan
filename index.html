@@ -18,15 +18,15 @@
   </header>
   <main class="wrap">
     <h1>近地面姿态求助模拟</h1>
-    <p class="intro">切换站立、坐地、跪地和躺地，比较可见跨度。连续达到阈值 60 秒开始预警。</p>
+    <p class="intro">对比「站立」和「双脚分开站立」，看看脚间距离变大时，每条腿的可见宽度怎么变。</p>
     <div class="columns">
       <section class="plot">
         <div class="plot-head"><h2>扫描俯视图</h2><span id="mode"></span></div>
-        <div class="readout"><span id="spanLabel">可见跨度</span> <strong id="span"></strong><span id="comparison"></span></div>
+        <div class="readout">最宽的一段回波 <strong id="width"></strong><span id="comparison"></span></div>
         <canvas width="1600" height="1120" aria-label="雷达以射线扫描近地面的人体截面。彩色点为可见的回波。"></canvas>
         <div class="legend">
           <span><i></i>雷达 A 回波</span><span id="second"><i></i>雷达 B 回波</span>
-          <span><i></i>模拟截面</span><span class="scale">每格 25 cm</span>
+          <span><i></i>模拟截面</span><span class="scale">粗线标出最宽回波组</span>
         </div>
       </section>
       <section class="panel controls">
@@ -41,8 +41,8 @@
         </div>
         <label for="height">扫描面离地高度 <output id="heightVal"></output></label>
         <input type="range" min="3" max="25" value="12" id="height">
-        <label for="threshold">可见轮廓跨度阈值 <output id="thresholdVal"></output></label>
-        <input type="range" min="20" max="180" step="5" value="65" id="threshold">
+        <label for="threshold">单段回波宽度阈值 <output id="thresholdVal"></output></label>
+        <input type="range" min="5" max="80" step="1" value="11" id="threshold">
         <label class="toggle">启用侧面雷达 B <input type="checkbox" id="dual" role="switch" checked></label>
         <details><summary>位置与模型尺寸</summary>
           <label for="x">左右位置 <output id="xVal"></output></label>
@@ -56,7 +56,7 @@
     </div>
     <section class="panel timing">
       <div class="summary">
-        <div><strong>报警模拟</strong><span id="breakdown"></span></div>
+        <div><strong>报警模拟</strong><span id="breakdown"></span><span id="spanReference"></span></div>
         <div class="message"><strong id="state" role="status"></strong><span id="reason"></span></div>
         <button class="primary" id="play">开始模拟</button>
         <button id="cancel" disabled>我没事</button>
@@ -72,7 +72,7 @@
       <h2>躺地漏报分布</h2>
       <p>固定当前朝向、高度、模型比例和阈值，每隔 50 cm 比较两种布置。点选格子回看该位置的扫描。</p>
       <div id="map" aria-label="躺地位置对照图"></div>
-      <p class="key">✓ 单雷达检出　＋ 合并回波后检出　× 合并后仍漏报　— 超出放置范围</p>
+      <p class="key">✓ 单雷达检出　＋ 侧面雷达补检　× 双雷达仍漏报　— 超出放置范围</p>
       <strong id="mapStats"></strong>
     </section>
     <section class="panel results">
@@ -82,11 +82,11 @@
     </section>
     <section class="panel results" aria-labelledby="trialsHeading">
       <h2 id="trialsHeading">随机姿态实验</h2>
-      <p>在同一个空房间里，每种姿态模拟 400 次。用同一批样本比较单雷达、分别测量双雷达的跨度，以及合并双雷达回波后的跨度。</p>
+      <p>每种姿态模拟 400 次，用同一批双雷达扫描比较整体跨度和单段宽度两种规则。</p>
       <button id="runTrials">按当前高度和阈值运行</button>
       <p id="trialSettings" role="status"></p>
       <table id="trialTable" hidden>
-        <thead><tr><th scope="col">姿态</th><th scope="col">指标</th><th scope="col">单雷达</th><th scope="col">双雷达取较宽</th><th scope="col">双雷达合并</th></tr></thead>
+        <thead><tr><th scope="col">姿态</th><th scope="col">指标</th><th scope="col">旧整体跨度</th><th scope="col">单段回波宽度</th></tr></thead>
         <tbody id="trialRows"></tbody>
       </table>
       <button id="replayTrial" hidden>回放一次漏报</button>

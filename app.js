@@ -49,11 +49,16 @@ function draw({ views, shapes, radians, x, y }) {
     ctx.fill();
   }
   ctx.restore();
-  views.forEach(({ sensor, points }, i) => {
+  views.forEach(({ sensor, points, cluster }, i) => {
     const color = colors[i];
     for (const [index, point] of points.entries()) {
       if (index % 3 === 0) line(sensor.x, sensor.y, point.x, point.y, color + '42', .48);
       dot(point.x, point.y, 1.5, color);
+    }
+    for (const [index, point] of cluster.points.entries()) {
+      if (index === 0) continue;
+      const previous = cluster.points[index - 1];
+      line(previous.x, previous.y, point.x, point.y, color, 1.8);
     }
     dot(sensor.x, sensor.y, 7, color + '40');
     dot(sensor.x, sensor.y, 3.5, color);
@@ -74,7 +79,7 @@ function options() {
 function compare(config) {
   get('rows').replaceChildren();
   const cases = [
-    ['standing', 0], ['kneeling', 0], ['sitting', 0],
+    ['standing', 0], ['wideStanding', 90], ['kneeling', 0], ['sitting', 0],
     ['lying', 0], ['lying', 45], ['lying', 90]
   ];
   for (const [pose, angle] of cases) {
@@ -87,15 +92,15 @@ function compare(config) {
       get('rows').append(row);
       continue;
     }
-    const { span } = LowScan.measure({ ...config, scene: pose, angle });
-    const positive = span >= config.threshold;
+    const { width } = LowScan.measure({ ...config, scene: pose, angle });
+    const positive = width >= config.threshold;
     const expected = LowScan.shouldWarn(pose);
     const result = positive ? (expected ? '预警' : '误报') : (expected ? '漏报' : '正常');
     const style = positive ? 'issue' : expected ? 'miss' : '';
     row.innerHTML = `<span>${label}</span>
-      <span class="track"><i style="width:${Math.min(100, span / 2)}%"></i>
-      <b style="left:${config.threshold / 2}%"></b></span>
-      <span>${span.toFixed(1)} cm</span><span class="${style}">${result}</span>`;
+      <span class="track"><i style="width:${Math.min(100, width / 1.4)}%"></i>
+      <b style="left:${config.threshold / 1.4}%"></b></span>
+      <span>${width.toFixed(1)} cm</span><span class="${style}">${result}</span>`;
     row.onclick = () => {
       choose(pose, angle);
       canvas.scrollIntoView({ block: 'center' });
@@ -111,8 +116,8 @@ function choose(pose, angle) {
 }
 
 const cellLabels = {
-  detected: ['✓', '单雷达检出'], recovered: ['＋', '合并回波后检出'],
-  missed: ['×', '合并后仍漏报'], outside: ['—', '超出放置范围']
+  detected: ['✓', '单雷达检出'], recovered: ['＋', '侧面雷达补检'],
+  missed: ['×', '双雷达仍漏报'], outside: ['—', '超出放置范围']
 };
 let lastMapKey;
 function updateMap(config) {
@@ -121,7 +126,7 @@ function updateMap(config) {
   if (key !== lastMapKey) {
     lastMapKey = key;
     grid.replaceChildren();
-    const cells = LowScan.roomSweep(config);
+    const cells = LowScan.roomSweep({ ...config, metric: 'width' });
     for (const { x, y, status } of cells) {
       const button = document.createElement('button');
       button.dataset.position = [x, y].join(',');
@@ -140,7 +145,7 @@ function updateMap(config) {
     const valid = cells.filter(c => c.status !== 'outside').length;
     const missed = cells.filter(c => c.status === 'missed').length;
     const recovered = cells.filter(c => c.status === 'recovered').length;
-    get('mapStats').textContent = valid + ' 个有效位置 · A 漏报 ' + (missed + recovered) + ' 个 · 合并后漏报 ' + missed + ' 个';
+    get('mapStats').textContent = valid + ' 个有效位置 · A 漏报 ' + (missed + recovered) + ' 个 · 双雷达漏报 ' + missed + ' 个';
   }
   for (const button of grid.children) {
     const selected = scene === 'lying' && button.dataset.position === [config.x, config.y].join(',');
@@ -170,11 +175,11 @@ function refresh(x = Number(get('x').value), y = Number(get('y').value)) {
   get('thresholdVal').value = config.threshold + ' cm';
   get('mode').textContent = LowScan.scenes[scene] + ' · ' + config.angle + '° · 离地 ' + config.height + ' cm';
   get('second').hidden = !config.dual;
-  get('spanLabel').textContent = config.dual ? '合并跨度' : '可见跨度';
-  get('span').textContent = measurement.span.toFixed(1) + ' cm';
-  get('comparison').textContent = measurement.span >= config.threshold ? '达到阈值' : '低于阈值';
+  get('width').textContent = measurement.width.toFixed(1) + ' cm';
+  get('comparison').textContent = measurement.width >= config.threshold ? '达到阈值' : '低于阈值';
+  get('spanReference').textContent = '整体跨度（对照） ' + measurement.span.toFixed(1) + ' cm';
   get('breakdown').textContent = measurement.views.map((v, i) =>
-    (i ? 'B ' : 'A ') + v.span.toFixed(1) + ' cm').join('  /  ');
+    (i ? 'B ' : 'A ') + v.cluster.width.toFixed(1) + ' cm').join('  /  ');
   draw(measurement);
   compare(config);
   updateMap(config);
@@ -182,7 +187,7 @@ function refresh(x = Number(get('x').value), y = Number(get('y').value)) {
 }
 
 function showTime() {
-  const phase = LowScan.phase(measurement.span, options().threshold, seconds, cancelled);
+  const phase = LowScan.phase(measurement.width, options().threshold, seconds, cancelled);
   const messages = {
     clear: ['未达阈值', '当前轮廓不会触发预警。'],
     watch: ['观察中', '保持当前姿态，距预警还有 ' + Math.ceil(60 - seconds) + ' 秒。'],
@@ -241,27 +246,26 @@ get('speed').onclick = () => {
 let replaySample;
 get('runTrials').onclick = () => {
   const { height, threshold } = options();
-  const { rows, example, recoveredExample } = LowScan.runTrials({ height, threshold });
+  const { rows, example } = LowScan.runTrials({ height, threshold });
   const format = (errors, count) => errors + ' / ' + count + ' (' + (100 * errors / count).toFixed(1) + '%)';
   get('trialRows').replaceChildren();
-  for (const { scene, count, singleErrors, separateErrors, dualErrors } of rows) {
+  for (const { scene, count, spanErrors, widthErrors } of rows) {
     const row = get('trialRows').insertRow();
     const name = document.createElement('th');
     name.scope = 'row';
     name.textContent = LowScan.scenes[scene];
     row.append(name);
     row.insertCell().textContent = LowScan.shouldWarn(scene) ? '漏报' : '误报';
-    row.insertCell().textContent = format(singleErrors, count);
-    row.insertCell().textContent = format(separateErrors, count);
-    row.insertCell().textContent = format(dualErrors, count);
+    row.insertCell().textContent = format(spanErrors, count);
+    row.insertCell().textContent = format(widthErrors, count);
   }
-  get('trialSettings').textContent = '共 ' + (rows.length * LowScan.trialCount) + ' 次模拟 · 高度 ' + height + ' cm · 阈值 ' + threshold + ' cm';
+  get('trialSettings').textContent = '共 ' + (rows.length * LowScan.trialCount) + ' 次模拟 · 高度 ' + height +
+    ' cm · 宽度阈值 ' + threshold + ' cm · 旧跨度阈值 ' + LowScan.referenceSpanThreshold + ' cm';
   get('trialTable').hidden = false;
-  replaySample = example?.dual ? example : recoveredExample ?? example;
+  replaySample = example;
   get('replayTrial').hidden = !replaySample;
   if (replaySample) {
-    const outcome = replaySample === recoveredExample ? '合并补检' : replaySample.dual ? '双雷达漏报' : '单雷达漏报';
-    get('replayTrial').textContent = '回放' + outcome + ' · ' + LowScan.scenes[replaySample.scene];
+    get('replayTrial').textContent = '回放宽度漏报 · ' + LowScan.scenes[replaySample.scene];
   }
 };
 get('replayTrial').onclick = () => {
